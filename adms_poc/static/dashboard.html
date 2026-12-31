@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ADMS POC Receiver</title>
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--ink:#1b2130;--mute:#677086;--line:#e3e6ee;--ok:#12724a;--okbg:#e4f4ec;
+--bad:#b42318;--badbg:#fde8e6;--warn:#8a5300;--warnbg:#fff2d6;--pri:#2f55e4;--pribg:#eaf0ff}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#141a2a;color:#fff;padding:12px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:15px;margin:0 8px 0 0;font-weight:650;letter-spacing:.2px}
+.sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(255,255,255,.12);color:#dfe5f5}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}
+.pill.warn{background:var(--warnbg);color:var(--warn)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+main{max-width:1320px;margin:0 auto;padding:18px 24px 40px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card>h2{font-size:13.5px;margin:0;padding:11px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.count{color:var(--mute);font-weight:500}
+.scroll{overflow:auto;max-height:560px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:7px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;color:var(--mute);font-weight:600;background:#fafbfd;position:sticky;top:0;z-index:1;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px}
+.mute{color:var(--mute)}.nowrap{white-space:nowrap}
+.rawcell{max-width:280px;word-break:break-all}
+.tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap}
+.tag.ok{background:var(--okbg);color:var(--ok)}.tag.bad{background:var(--badbg);color:var(--bad)}
+.tag.warn{background:var(--warnbg);color:var(--warn)}.tag.grey{background:#eef0f4;color:#4b5468}.tag.pri{background:var(--pribg);color:var(--pri)}
+button,.btn{font:inherit;font-size:12.5px;font-weight:600;border:1px solid #c9cfdd;background:#fff;color:var(--ink);border-radius:7px;padding:4px 10px;cursor:pointer;text-decoration:none;white-space:nowrap}
+button:hover,.btn:hover{border-color:var(--pri);color:var(--pri)}
+button.quiet{color:var(--mute);border-color:var(--line)}
+button.on{background:var(--okbg);color:var(--ok);border-color:#9fd3b8}
+.form{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);font-weight:600}
+.form input[type=text]{font:inherit;font-size:13px;padding:5px 8px;border:1px solid #c9cfdd;border-radius:7px;min-width:140px}
+.devpick{display:flex;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--ink);font-weight:500}
+.devpick label{flex-direction:row;align-items:center;gap:5px;color:var(--ink);font-weight:500}
+.cellnote{font-size:11.5px;color:var(--mute)}
+header button{border-color:#3a4562;background:#222b42;color:#fff}
+header button:hover{border-color:#8fa6ff;color:#fff}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.empty{padding:16px;color:var(--mute)}
+.setup{padding:12px 16px 14px}
+.setup ol{margin:4px 0 8px;padding-left:20px}.setup li{margin:4px 0}
+.kv{display:inline-block;background:#f2f4f9;border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin:2px 4px 2px 0;font-size:12.5px}
+.kv b{font-family:ui-monospace,Consolas,monospace}
+.note{font-size:12.5px;color:var(--mute);margin:6px 0 0}
+details summary{cursor:pointer;color:var(--pri);font-size:12.5px}
+pre{white-space:pre-wrap;word-break:break-all;background:#101626;color:#dfe6f5;padding:9px 10px;border-radius:6px;margin:6px 0 2px;font-size:12px;max-height:260px;overflow:auto}
+.grid2{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
+@media (max-width:1000px){.grid2{grid-template-columns:1fr}}
+.flash td{animation:flash 3s ease-out}
+@keyframes flash{from{background:#fff1a8}to{background:transparent}}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#141a2a;color:#fff;padding:9px 16px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+</style></head>
+<body>
+<header>
+  <h1>ADMS POC Receiver</h1>
+  <span id="conn" class="pill">Connecting…</span>
+  <span id="clock" class="pill"></span>
+  <span id="guard" class="pill"></span>
+  <span class="sp"></span>
+  <button id="simBtn" title="Sends a fake punch through the same endpoint the device uses">Send test punch</button>
+  <button id="simClr">Remove test data</button>
+  <form method="post" action="/logout" id="logout" style="display:none;margin:0"><button type="submit">Log out</button></form>
+</header>
+<main>
+  <section class="card"><h2>Device setup</h2><div class="setup" id="setup"></div></section>
+  <section class="card"><h2>Devices <span class="count" id="devCount"></span></h2><div id="devices"></div></section>
+  <section class="card"><h2>People and fingerprints <span class="count" id="peopleCount"></span><span class="sp"></span>
+    <button data-act="toggle-add">Add person</button></h2>
+    <div id="addPerson" class="setup" style="display:none"></div>
+    <p class="note" id="syncNote" style="padding:10px 16px 0;margin:0"></p>
+    <div class="scroll" id="people"></div></section>
+  <section class="card" id="blockedCard" style="display:none"><h2>Blocked serials <span class="count">(not approved yet; nothing stored)</span></h2><div id="blocked"></div></section>
+  <section class="card"><h2>Punches <span class="count" id="punchCount"></span><span class="sp"></span>
+    <a class="btn" href="/export.csv">Export CSV</a></h2><div class="scroll" id="punches"></div></section>
+  <div class="grid2">
+    <section class="card"><h2>Device requests <span class="count">(raw, newest first; idle polls hidden)</span></h2><div class="scroll" id="reqs"></div></section>
+    <section class="card"><h2>Commands sent to device</h2><div class="scroll" id="cmds"></div></section>
+  </div>
+</main>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let seen=new Set(), firstLoad=true, lastReq=-1, lastCmd='', lastPunch='', state=null;
+
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3200)}
+function dur(s){s=Math.abs(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}h ${m}m`:m?`${m}m ${x}s`:`${x}s`}
+function ago(s){return s==null?'never':s<5?'just now':dur(s)+' ago'}
+function plural(n,one,many){return n+' '+(n===1?one:many)}
+function pick(info,...ends){for(const k of Object.keys(info||{})){const l=k.toLowerCase();if(ends.some(e=>l.endsWith(e)))return info[k]}return ''}
+
+function clockCell(p){
+  if(p.via!=='push'||p.drift==null) return '<span class="mute">—</span>';
+  const d=p.drift;
+  if(d<-120) return `<span class="tag bad" title="The device time is later than this computer's time">Device clock ahead by ${dur(d)}</span>`;
+  if(d<=300) return `<span class="tag ok">Live · ${d<0?'−':'+'}${dur(d)}</span>`;
+  return `<span class="tag grey" title="Stored on the device and sent later, or the device clock is behind">Arrived ${dur(d)} after punch</span>`;
+}
+function statusTag(p){
+  const c=p.status, cls=c===0?'ok':c===1?'pri':c==null?'grey':'warn';
+  return `<span class="tag ${cls}">${esc(p.status_label)}</span>`;
+}
+
+function renderSetup(s){
+  const real=s.devices.filter(d=>!d.simulator);
+  const addr=s.server.ips.map(ip=>`<b>${esc(ip)}</b>`).join(' or ');
+  const line=`<span class="kv">Server address ${addr}</span><span class="kv">Server port <b>${esc(s.server.port)}</b></span>`+
+    `<span class="kv">Domain name <b>OFF</b></span><span class="kv">Proxy <b>OFF</b></span><span class="kv">HTTPS <b>OFF</b></span>`;
+  if(real.length){
+    $('setup').innerHTML=`<div>Device connected. Settings in use: ${line}</div>`;
+    return;
+  }
+  $('setup').innerHTML=`<ol>
+    <li>Connect the device and this computer to the <b>same network</b>.</li>
+    <li>On the device, open <b>Menu → Comm. → Cloud Server Setting</b> (some models call it <b>ADMS</b> or <b>Web Server Setting</b>).
+      If it's linked to other attendance software, note down the current values first so you can restore them.</li>
+    <li>Enter: ${line}
+      <div class="note">If the device reaches this server over the internet (port forwarding), enter your public IP or domain and the forwarded port instead.</div></li>
+    <li>Save (restart the device if it asks). A cloud or globe icon on the device's status bar means it connected, and it appears under <b>Devices</b> below.</li>
+    <li>Punch on the device. It shows up under <b>Punches</b> within a few seconds.</li></ol>
+    <p class="note">Nothing yet? Allow Python through the Windows/macOS firewall for private networks, and check the device's own IP and gateway under Comm. → Ethernet.
+    You can check this page works without a device by using <b>Send test punch</b> at the top.</p>`;
+}
+
+function renderDevices(s){
+  $('devCount').textContent=`(${s.devices.length})`;
+  if(!s.devices.length){$('devices').innerHTML='<div class="empty">No device has contacted this server yet.</div>';return}
+  const rows=s.devices.map(d=>{
+    const model=pick(d.info,'devicename')||pick(d.info,'poll.info').split(',')[0]||'';
+    const fw=pick(d.info,'fwversion','firmver','firmware');
+    const infoRows=Object.keys(d.info).sort().map(k=>`${esc(k)} = ${esc(d.info[k])}`).join('\n');
+    const sn=esc(d.sn), approval=s.server.approval;
+    const gate=!approval||d.simulator?'':(d.approved
+      ?`<button class="quiet" data-act="revoke" data-sn="${sn}" title="Stop accepting data from this device">Remove</button>`
+      :`<span class="tag bad">Not approved</span> <button data-act="allow" data-sn="${sn}">Allow</button>`);
+    const syncs=d.simulator||!d.approved?'':`<button class="${d.sync?'on':''}" data-act="sync" data-sn="${sn}" data-on="${d.sync?0:1}" title="Synced devices share people and fingerprints">Sync: ${d.sync?'On':'Off'}</button>`+
+      (d.sync?`<button data-act="copy-all" data-sn="${sn}" title="Send every person and fingerprint the server knows to this device">Copy everyone here</button>
+      <button data-act="fetch-fp" data-sn="${sn}" title="Ask this device for the fingerprints of its users">Fetch fingerprints</button>`:'');
+    const acts=d.simulator?'<span class="mute">Test data only</span>':`<div class="acts">
+      <button data-act="cmd" data-kind="pull_today" data-sn="${sn}">Pull today</button>
+      <button data-act="cmd" data-kind="pull_7d" data-sn="${sn}">Pull 7 days</button>
+      <button data-act="cmd" data-kind="pull_all" data-sn="${sn}">Pull all</button>
+      <button data-act="cmd" data-kind="users" data-sn="${sn}">List users</button>
+      <button data-act="cmd" data-kind="info" data-sn="${sn}">Device info</button>
+      <button data-act="cmd" data-kind="check" data-sn="${sn}" title="Ask the device to fetch its settings again">Re-handshake</button>${syncs}${gate}</div>`;
+    return `<tr><td class="mono">${esc(d.sn)}${d.simulator?' <span class="tag grey">simulator</span>':''}${d.sync?' <span class="tag ok">sync</span>':''}${d.user_format?`<div class="cellnote">user layout: ${esc(d.user_format)}</div>`:''}</td>
+      <td>${d.online?'<span class="tag ok">Online</span>':'<span class="tag bad">Offline</span>'}<div class="mute" style="font-size:12px">${esc(ago(d.since))}</div></td>
+      <td class="mono">${esc(d.ip)}</td>
+      <td>${esc(model)||'<span class="mute">—</span>'}${fw?`<div class="mute" style="font-size:12px">${esc(fw)}</div>`:''}</td>
+      <td class="mono">${esc(d.push_ver)||'—'}</td>
+      <td class="nowrap">${plural(d.punches,'punch','punches')}<div class="mute" style="font-size:12px">${plural(d.users,'user','users')} known · ${plural(d.handshakes,'handshake','handshakes')}</div></td>
+      <td>${acts}${infoRows?`<details><summary>Everything the device reported</summary><pre>${infoRows}</pre></details>`:''}</td></tr>`;
+  }).join('');
+  $('devices').innerHTML=`<table><thead><tr><th>Serial (SN)</th><th>Status</th><th>IP</th><th>Model / firmware</th><th>Push ver</th><th>Data</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderPunches(s){
+  $('punchCount').textContent=`(${s.server.total_punches} total${s.server.total_punches>s.punches.length?`, latest ${s.punches.length} shown`:''})`;
+  const sig=s.punches.length+':'+(s.punches[0]?s.punches[0].id:0)+':'+s.punches.map(p=>p.name||'').join('').length;
+  if(sig===lastPunch) return; lastPunch=sig;
+  if(!s.punches.length){$('punches').innerHTML='<div class="empty">No punches yet.</div>';return}
+  const rows=s.punches.map(p=>{
+    const isNew=!firstLoad&&!seen.has(p.id); seen.add(p.id);
+    return `<tr class="${isNew?'flash':''}">
+      <td class="mono nowrap">${esc(p.punch_time)}</td>
+      <td class="mono">${esc(p.pin)}</td><td>${esc(p.name)||'<span class="mute">—</span>'}</td>
+      <td>${statusTag(p)}</td><td class="nowrap">${esc(p.verify_label)}</td>
+      <td class="mono">${esc(p.sn)}</td>
+      <td class="nowrap">${esc(p.received_at)} <span class="tag grey">${esc(p.via)}</span></td>
+      <td>${clockCell(p)}</td>
+      <td class="mono mute rawcell" title="Exactly what the device sent">${esc(p.raw).replace(/\t/g,'<span style="color:#c3c9d6">→</span>')}</td></tr>`;
+  }).join('');
+  firstLoad=false;
+  $('punches').innerHTML=`<table><thead><tr><th>Punch time (device)</th><th>PIN</th><th>Name</th><th>Status</th><th>Verified by</th><th>Device</th><th>Received</th><th>Clock check</th><th>Raw line</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderReqs(s){
+  const top=s.requests.length?s.requests[0].id:0;
+  if(top===lastReq) return; lastReq=top;
+  const open=new Set([...document.querySelectorAll('#reqs details[open]')].map(d=>d.dataset.id));
+  if(!s.requests.length){$('reqs').innerHTML='<div class="empty">Nothing received yet.</div>';return}
+  $('reqs').innerHTML='<table><tbody>'+s.requests.map(r=>`<tr><td class="mono nowrap mute">${esc(r.ts.slice(11))}</td>
+    <td><div><span class="tag ${r.method==='POST'?'pri':'grey'}">${esc(r.method)}</span> <span class="mono">${esc(r.target)}</span></div>
+    <div style="margin-top:3px">${esc(r.summary)}</div>
+    <details data-id="${r.id}" ${open.has(String(r.id))?'open':''}><summary>Body (${r.body_len} bytes) and reply</summary>
+    <pre>${esc(r.body_preview)||'(empty body)'}</pre><div class="mute" style="font-size:12px;margin-top:4px">Reply sent to device:</div><pre>${esc(r.reply)}</pre></details></td></tr>`).join('')+'</tbody></table>';
+}
+
+function renderCmds(s){
+  const sig=JSON.stringify(s.commands.map(c=>[c.id,c.status]));
+  if(sig===lastCmd) return; lastCmd=sig;
+  if(!s.commands.length){$('cmds').innerHTML='<div class="empty">No commands yet. Use the buttons next to a device.</div>';return}
+  $('cmds').innerHTML='<table><thead><tr><th>#</th><th>Command</th><th>Status</th></tr></thead><tbody>'+s.commands.map(c=>{
+    const cls=c.status==='done'?'ok':c.status.startsWith('failed')?'bad':c.status==='sent'?'pri':c.status==='skipped'?'grey':'warn';
+    return `<tr><td class="mono">${c.id}</td><td>${esc(c.label)}<div class="mono mute" style="font-size:11.5px">${esc(c.sn)} · ${esc(c.command)}</div>
+      ${c.result?`<details><summary>Device reply</summary><pre>${esc(c.result)}</pre></details>`:''}</td>
+      <td><span class="tag ${cls}">${esc(c.status)}</span><div class="mute" style="font-size:11.5px">${esc((c.done_at||c.sent_at||c.created_at||'').slice(11))}</div></td></tr>`}).join('')+'</tbody></table>';
+}
+
+function renderGuard(s){
+  const g=$('guard');
+  if(s.server.approval){const n=s.server.allow_sn.length;g.className='pill ok';g.textContent=`Approval on · ${n} ${n===1?'device':'devices'} allowed`;g.title='Allowed: '+(s.server.allow_sn.join(', ')||'none yet')}
+  else{g.className='pill warn';g.textContent='Open: any device accepted';g.title='Start with --require-approval before exposing this server to the internet'}
+  const b=s.blocked||[];
+  $('blockedCard').style.display=b.length?'':'none';
+  if(!b.length) return;
+  $('blocked').innerHTML='<table><thead><tr><th>Serial</th><th>From IP</th><th>Attempts</th><th>Last seen</th><th>Last request</th><th></th></tr></thead><tbody>'+
+    b.map(r=>`<tr><td class="mono">${esc(r.sn)}</td><td class="mono">${esc(r.ip)}</td><td>${esc(r.count)}</td><td class="mono nowrap">${esc(r.last)}</td><td class="mono mute rawcell">${esc(r.target)}</td>
+      <td>${/^[A-Za-z0-9_.-]{1,64}$/.test(r.sn)?`<button data-act="allow" data-sn="${esc(r.sn)}">Allow</button>`:'<span class="mute" title="Not a valid device serial">—</span>'}</td></tr>`).join('')+
+    '</tbody></table><p class="note" style="padding:0 16px 12px">Click <b>Allow</b> for your own devices only. The device is accepted on its next contact (usually within a minute), and it is asked to fetch its settings again automatically.</p>';
+}
+
+let lastPeople='';
+function devicesForPeople(s){return s.devices.filter(d=>!d.simulator&&d.approved)}
+function renderPeople(s){
+  const devs=devicesForPeople(s), synced=devs.filter(d=>d.sync);
+  $('peopleCount').textContent=`(${s.people.length})`;
+  $('syncNote').innerHTML=synced.length
+    ?`Sync is on for <b>${synced.length}</b> ${synced.length===1?'device':'devices'} (${synced.map(d=>esc(d.sn)).join(', ')}). A person or fingerprint added on one is copied to the others.`
+    :'Turn <b>Sync</b> on in the Devices table for the doors that should share people and fingerprints.';
+  const sig=JSON.stringify([s.people,devs.map(d=>[d.sn,d.sync])]);
+  if(sig===lastPeople) return; lastPeople=sig;
+  if(!s.people.length){$('people').innerHTML='<div class="empty">No people yet. Use <b>Add person</b>, or turn Sync on for a device and enroll someone on it.</div>';return}
+  const head=devs.map(d=>`<th class="mono">${esc(d.sn)}${d.sync?' <span class="tag ok">sync</span>':''}</th>`).join('');
+  const rows=s.people.map(p=>{
+    const cells=devs.map(d=>{const o=p.on[d.sn]||{};
+      if((o.state||'').startsWith('other:')) return `<td><span class="tag bad" title="This ID on ${esc(d.sn)} is ${esc(o.state.slice(6))}. Sync never overwrites it.">different person</span><div class="cellnote">${esc(o.state.slice(6))}</div></td>`;
+      return `<td>${o.state==='yes'?`<span class="tag ok">on device</span>${o.name?`<div class="cellnote">named “${esc(o.name)}” here</div>`:''}${o.templates?`<div class="cellnote">${plural(o.templates,'template','templates')}</div>`:''}`:o.state==='pending'?'<span class="tag warn">pending</span>':'<span class="mute">—</span>'}</td>`}).join('');
+    return `<tr><td class="mono">${esc(p.pin)}</td><td>${esc(p.name)||'<span class="mute">—</span>'}</td><td class="mono">${esc(p.card)||'<span class="mute">—</span>'}</td>
+      <td>${p.templates?plural(p.templates,'template','templates'):'<span class="mute">none</span>'}</td>${cells}
+      <td class="nowrap"><button data-act="edit-person" data-pin="${esc(p.pin)}">Edit</button>
+        <button class="quiet" data-act="delete-person" data-pin="${esc(p.pin)}">Delete</button></td></tr>`}).join('');
+  $('people').innerHTML=`<table><thead><tr><th>ID (PIN)</th><th>Name</th><th>Card</th><th>Fingerprints on server</th>${head}<th></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function openAddForm(){
+  const box=$('addPerson');
+  if(box.style.display!=='none'&&$('apPin')){box.style.display='none';return}
+  const devs=state?devicesForPeople(state):[];
+  box.innerHTML=`<div class="form">
+    <label>ID (PIN)<input type="text" id="apPin" inputmode="numeric" placeholder="e.g. 9001"></label>
+    <label>Name<input type="text" id="apName" placeholder="e.g. Test User"></label>
+    <label>Card (optional)<input type="text" id="apCard" inputmode="numeric"></label>
+    <label>Add to<div class="devpick">${devs.length?devs.map(d=>`<label><input type="checkbox" class="apDev" value="${esc(d.sn)}" ${d.sync?'checked':''}>${esc(d.sn)}</label>`).join(''):'<span class="mute">No approved devices yet</span>'}</div></label>
+    <button data-act="submit-add">Add person</button></div>
+    <p class="note">The person is created on each chosen device on its next poll. Enroll their fingerprint on any synced device and it is copied to the other synced devices.</p>`;
+  box.style.display='';
+}
+function openEditForm(pin){
+  const p=(state.people||[]).find(x=>x.pin===pin); if(!p) return;
+  const box=$('addPerson');
+  const devs=devicesForPeople(state).filter(d=>(p.on[d.sn]||{}).state==='yes');
+  box.innerHTML=`<div class="form" data-pin="${esc(pin)}">
+    <label>ID (PIN)<input type="text" value="${esc(pin)}" disabled></label>
+    <label>Name (max 24)<input type="text" id="epName" maxlength="24" value="${esc(p.name||'')}"></label>
+    <label>Card (blank = keep)<input type="text" id="epCard" inputmode="numeric" placeholder="keep current"></label>
+    <label>Change on<div class="devpick">${devs.length?devs.map(d=>`<label><input type="checkbox" class="epDev" value="${esc(d.sn)}">${esc(d.sn)}${(p.on[d.sn]||{}).name?` <span class="mute">(“${esc(p.on[d.sn].name)}”)</span>`:''}</label>`).join(''):'<span class="mute">This person is on no approved device</span>'}</div></label>
+    <button data-act="submit-edit">Save name</button> <button class="quiet" data-act="close-form">Cancel</button></div>
+    <p class="note">Tick the devices to change. Each device's own record is read first and sent back with only the name (and card, if you enter one) changed: admin level, door access group and time zone stay as they are.</p>`;
+  box.style.display=''; box.scrollIntoView({block:'nearest'}); $('epName').focus();
+}
+async function submitEdit(){
+  const form=document.querySelector('#addPerson .form'), pin=form.dataset.pin;
+  const devices=[...document.querySelectorAll('.epDev:checked')].map(x=>x.value);
+  const name=$('epName').value.trim();
+  if(!devices.length){toast('Tick at least one device');return}
+  if(!confirm(`Change the name of ${pin} to “${name}” on ${devices.join(', ')}?`)) return;
+  const j=await post('/api/edit-person',{pin,name,card:$('epCard').value.trim(),devices});
+  if(j&&j.ok) $('addPerson').style.display='none';
+}
+async function submitAdd(){
+  const devices=[...document.querySelectorAll('.apDev:checked')].map(x=>x.value);
+  const j=await post('/api/add-person',{pin:$('apPin').value.trim(),name:$('apName').value.trim(),card:$('apCard').value.trim(),devices});
+  if(j&&j.ok) $('addPerson').style.display='none';
+}
+
+function render(s){
+  state=s;
+  renderGuard(s);
+  $('conn').className='pill ok'; $('conn').innerHTML=`<span class="dot"></span>Listening on port ${esc(s.server.port)}`;
+  $('clock').textContent='Clock mode: '+s.server.clock.split(' (')[0];
+  $('clock').title=s.server.clock;
+  renderSetup(s); renderDevices(s); renderPeople(s); renderPunches(s); renderReqs(s); renderCmds(s);
+}
+
+async function load(){
+  try{const r=await fetch('/api/state',{cache:'no-store'}); if(r.status===401){location.href='/login';return}
+    const s=await r.json(); $('logout').style.display=s.server.auth?'':'none'; render(s)}
+  catch(e){$('conn').className='pill bad';$('conn').textContent='Server not reachable — is adms_poc.py still running?'}
+}
+async function post(url,data){
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  if(r.status===401){location.href='/login';return {}}
+  const j=await r.json(); toast(j.message); lastCmd=''; lastPeople=''; load(); return j;
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]'); if(!b) return;
+  const sn=b.dataset.sn, act=b.dataset.act;
+  const shareWarn=()=>{const d=(state.devices||[]).find(x=>x.sn===sn), others=(state.devices||[]).filter(x=>x.sync&&x.sn!==sn);
+    return !(d&&d.sync&&others.length)||confirm('Sync is on: EVERY person'+(act==='fetch-fp'?' and fingerprint':'')+' on '+sn+' will be copied to '+others.map(x=>x.sn).join(', ')+'.\n\nContinue?')};
+  if(act==='cmd'){ if(b.dataset.kind!=='users'||shareWarn()) post('/api/command',{sn,kind:b.dataset.kind}); }
+  else if(act==='allow') post('/api/allow',{sn});
+  else if(act==='revoke'&&confirm('Stop accepting data from '+sn+'? Punches already stored are kept.')) post('/api/revoke',{sn});
+  else if(act==='sync') post('/api/sync',{sn,on:b.dataset.on==='1'});
+  else if(act==='copy-all'&&confirm('Send every person and fingerprint the server knows to '+sn+'?')) post('/api/copy-all',{sn});
+  else if(act==='fetch-fp'){ if(shareWarn()) post('/api/fetch-fp',{sn}); }
+  else if(act==='delete-person'&&confirm('Delete person '+b.dataset.pin+' from every device? Their fingerprints are removed from the devices too.')) post('/api/delete-person',{pin:b.dataset.pin});
+  else if(act==='toggle-add') openAddForm();
+  else if(act==='edit-person') openEditForm(b.dataset.pin);
+  else if(act==='close-form') $('addPerson').style.display='none';
+  else if(act==='submit-edit') submitEdit();
+  else if(act==='submit-add') submitAdd();
+});
+const pad=n=>String(n).padStart(2,'0');
+$('simBtn').onclick=async()=>{
+  const sn='POC-SIMULATOR', d=new Date();
+  const t=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  await fetch(`/iclock/cdata?SN=${sn}&options=all&pushver=2.4.1`);
+  const pin=String(1001+Math.floor(Math.random()*4)), status=Math.random()<.5?0:1;
+  await fetch(`/iclock/cdata?SN=${sn}&table=ATTLOG&Stamp=9999`,{method:'POST',headers:{'Content-Type':'text/plain'},body:`${pin}\t${t}\t${status}\t1\t0\t0\t0\n`});
+  toast('Test punch sent for PIN '+pin); load();
+};
+$('simClr').onclick=async()=>{await fetch('/api/clear-sim',{method:'POST'});lastPunch='';lastReq=-1;lastCmd='';toast('Test data removed');load()};
+load(); setInterval(load,2000);
+</script>
+</body></html>

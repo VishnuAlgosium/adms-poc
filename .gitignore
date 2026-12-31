@@ -1,0 +1,8 @@
+# Runtime data: contains punches, people and (for synced devices) fingerprint templates.
+adms_poc.db
+adms_poc.db-wal
+adms_poc.db-shm
+adms_raw.log
+
+__pycache__/
+*.pyc

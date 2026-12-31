@@ -21,7 +21,8 @@ APP_DIR=/opt/adms-poc
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 [ "$(id -u)" = 0 ] || { echo "Please run as root:  sudo sh install.sh"; exit 1; }
-[ -f "$HERE/adms_poc.py" ] || { echo "adms_poc.py must be in the same folder as install.sh"; exit 1; }
+[ -f "$HERE/adms_poc.py" ] && [ -d "$HERE/adms_poc" ] || {
+    echo "adms_poc.py and the adms_poc/ package folder must be next to install.sh"; exit 1; }
 command -v python3 >/dev/null 2>&1 || { apt-get update && apt-get install -y python3; }
 
 echo "1/5 Removing any earlier ADMS service setup"
@@ -39,7 +40,11 @@ fi
 echo "2/5 Installing the app in $APP_DIR (existing data is kept)"
 id adms >/dev/null 2>&1 || useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin adms
 mkdir -p "$APP_DIR"
-[ "$HERE/adms_poc.py" -ef "$APP_DIR/adms_poc.py" ] || cp "$HERE/adms_poc.py" "$APP_DIR/adms_poc.py"
+if [ "$HERE" != "$APP_DIR" ]; then
+    cp "$HERE/adms_poc.py" "$APP_DIR/adms_poc.py"
+    rm -rf "$APP_DIR/adms_poc"                            # replaced wholesale: never a stale mix of old/new files
+    cp -r "$HERE/adms_poc" "$APP_DIR/adms_poc"
+fi
 rm -f "$APP_DIR/adms-poc.env"                             # old settings file, no longer used
 chown -R adms:adms "$APP_DIR"
 PWFILE="$APP_DIR/dashboard.password"
